@@ -86,8 +86,7 @@ class DownloadPluginInstrumentedTest {
    @After
    fun tearDown() {
       try {
-         if (::plugin.isInitialized) instrumentation.runOnMainSync {
-            plugin.onDestroy()
+         if (::activity.isInitialized) instrumentation.runOnMainSync {
             webView?.destroy()
             activity.finish()
          }
@@ -164,6 +163,32 @@ class DownloadPluginInstrumentedTest {
          val canceled = JSONObject(invoke("cancel", mapOf("path" to path)))
          assertEquals("canceled", canceled.getJSONObject("download").getString("status"))
       }
+   }
+
+   @Test
+   fun commandsStillAnswerAfterAnActivityIsDestroyed() {
+      // Tauri sends the destroy of every activity to the one plugin instance, also when
+      // Android recreates an activity for a configuration change.
+      @Suppress("DEPRECATION")
+      instrumentation.runOnMainSync { plugin.onDestroy() }
+      assertEquals(0, JSONObject(invoke("list")).getJSONArray("value").length())
+   }
+
+   @Test
+   fun changedEventsStillReachListenerAfterAnActivityIsDestroyed() {
+      invoke("registerListener", mapOf("event" to "changed", "handler" to "__CHANNEL__:80"))
+      instrumentation.runOnMainSync {
+         webView = WebView(activity)
+         plugin.load(webView!!)
+         // Tauri runs `load` once per process, so its collector must outlive the activity.
+         @Suppress("DEPRECATION")
+         plugin.onDestroy()
+      }
+      instrumentation.waitForIdleSync()
+      val path = File(directory, "after-destroy").path
+      invoke("create", mapOf("path" to path, "url" to "https://example.com/file", "options" to mapOf("allowMetered" to false)))
+      instrumentation.waitForIdleSync()
+      assertTrue(events.any { it.getString("path") == path && it.getString("status") == "idle" })
    }
 
    @Test

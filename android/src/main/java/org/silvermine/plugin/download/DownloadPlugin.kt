@@ -17,7 +17,6 @@ import org.silvermine.downloadmanager.parseURI
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
@@ -92,6 +91,11 @@ class DownloadPlugin(activity: Activity) : Plugin(activity) {
          "Download manager read before configure built it"
       }
 
+   /**
+    * Never canceled. Tauri keeps one plugin instance for the whole process and calls
+    * `onDestroy` for every activity that closes, also one that Android recreates for a
+    * configuration change. A canceled scope runs no command, so no command would answer.
+    */
    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
    override fun load(webView: WebView) {
@@ -109,11 +113,6 @@ class DownloadPlugin(activity: Activity) : Plugin(activity) {
             }
          }
       }
-   }
-
-   override fun onDestroy() {
-      super.onDestroy()
-      scope.cancel()
    }
 
    /**
