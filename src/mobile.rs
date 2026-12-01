@@ -46,12 +46,16 @@ pub struct Download<R: Runtime>(PluginHandle<R>);
 
 impl<R: Runtime> Download<R> {
    /// Decodes native errors before the command serializes its rejection to JavaScript.
-   fn invoke<T: DeserializeOwned>(
+   ///
+   /// Awaits the native reply rather than blocking on it. Tauri serves every window's
+   /// pages from the same few async worker threads, and a blocked call whose reply never
+   /// comes would hold one of them for good.
+   async fn invoke<T: DeserializeOwned>(
       &self,
       command: &str,
       args: impl serde::Serialize,
    ) -> crate::Result<T> {
-      let response: NativeResponse<T> = self.0.run_mobile_plugin(command, args)?;
+      let response: NativeResponse<T> = self.0.run_mobile_plugin_async(command, args).await?;
       response.into_result().map_err(crate::Error::Transfer)
    }
 
@@ -73,13 +77,17 @@ impl<R: Runtime> Download<R> {
    fn configure(&self, user_agent: Option<String>, store_dir: Option<String>) -> crate::Result<()> {
       // A bare `invoke.resolve()` sends the literal `null` on both platforms, which
       // is what `()` decodes from. Anything else here would fail to deserialize.
-      self.invoke(
+      //
+      // Blocking, because this runs once in the synchronous plugin setup, not on an
+      // async worker thread.
+      let response: NativeResponse<()> = self.0.run_mobile_plugin(
          "configure",
          ConfigArgs {
             user_agent,
             store_dir,
          },
-      )
+      )?;
+      response.into_result().map_err(crate::Error::Transfer)
    }
 
    ///
@@ -96,14 +104,14 @@ impl<R: Runtime> Download<R> {
    ///
    /// # Returns
    /// The list of download operations.
-   pub fn list(&self) -> crate::Result<Vec<DownloadItem>> {
+   pub async fn list(&self) -> crate::Result<Vec<DownloadItem>> {
       // iOS and Android handle list responses differently:
       // - iOS `invoke.resolve()` accepts any Encodable, so it can return a bare JSON array.
       // - Android `invoke.resolve()` only accepts JSObject, so the array must be wrapped
       //   in an object (e.g. `{ "value": [...] }`).
       #[cfg(target_os = "ios")]
       {
-         self.invoke("list", ())
+         self.invoke("list", ()).await
       }
       #[cfg(target_os = "android")]
       {
@@ -112,7 +120,7 @@ impl<R: Runtime> Download<R> {
          struct ListResponse {
             value: Vec<DownloadItem>,
          }
-         let response: ListResponse = self.invoke("list", ())?;
+         let response: ListResponse = self.invoke("list", ()).await?;
          Ok(response.value)
       }
    }
@@ -125,13 +133,15 @@ impl<R: Runtime> Download<R> {
    ///
    /// # Returns
    /// The download operation, or `None` if no download exists for the path.
-   pub fn get(&self, path: &str) -> crate::Result<Option<DownloadItem>> {
-      self.invoke(
-         "get",
-         PathArgs {
-            path: path.to_string(),
-         },
-      )
+   pub async fn get(&self, path: &str) -> crate::Result<Option<DownloadItem>> {
+      self
+         .invoke(
+            "get",
+            PathArgs {
+               path: path.to_string(),
+            },
+         )
+         .await
    }
 
    ///
@@ -144,20 +154,22 @@ impl<R: Runtime> Download<R> {
    ///
    /// # Returns
    /// The download operation.
-   pub fn create(
+   pub async fn create(
       &self,
       path: &str,
       url: &str,
       options: CreateOptions,
    ) -> crate::Result<DownloadActionResponse> {
-      self.invoke(
-         "create",
-         CreateArgs {
-            path: path.to_string(),
-            url: url.to_string(),
-            options,
-         },
-      )
+      self
+         .invoke(
+            "create",
+            CreateArgs {
+               path: path.to_string(),
+               url: url.to_string(),
+               options,
+            },
+         )
+         .await
    }
 
    ///
@@ -168,13 +180,15 @@ impl<R: Runtime> Download<R> {
    ///
    /// # Returns
    /// The download operation.
-   pub fn start(&self, path: &str) -> crate::Result<DownloadActionResponse> {
-      self.invoke(
-         "start",
-         PathArgs {
-            path: path.to_string(),
-         },
-      )
+   pub async fn start(&self, path: &str) -> crate::Result<DownloadActionResponse> {
+      self
+         .invoke(
+            "start",
+            PathArgs {
+               path: path.to_string(),
+            },
+         )
+         .await
    }
 
    ///
@@ -185,13 +199,15 @@ impl<R: Runtime> Download<R> {
    ///
    /// # Returns
    /// The download operation.
-   pub fn resume(&self, path: &str) -> crate::Result<DownloadActionResponse> {
-      self.invoke(
-         "resume",
-         PathArgs {
-            path: path.to_string(),
-         },
-      )
+   pub async fn resume(&self, path: &str) -> crate::Result<DownloadActionResponse> {
+      self
+         .invoke(
+            "resume",
+            PathArgs {
+               path: path.to_string(),
+            },
+         )
+         .await
    }
 
    ///
@@ -202,13 +218,15 @@ impl<R: Runtime> Download<R> {
    ///
    /// # Returns
    /// The download operation.
-   pub fn pause(&self, path: &str) -> crate::Result<DownloadActionResponse> {
-      self.invoke(
-         "pause",
-         PathArgs {
-            path: path.to_string(),
-         },
-      )
+   pub async fn pause(&self, path: &str) -> crate::Result<DownloadActionResponse> {
+      self
+         .invoke(
+            "pause",
+            PathArgs {
+               path: path.to_string(),
+            },
+         )
+         .await
    }
 
    ///
@@ -219,12 +237,14 @@ impl<R: Runtime> Download<R> {
    ///
    /// # Returns
    /// The download operation.
-   pub fn cancel(&self, path: &str) -> crate::Result<DownloadActionResponse> {
-      self.invoke(
-         "cancel",
-         PathArgs {
-            path: path.to_string(),
-         },
-      )
+   pub async fn cancel(&self, path: &str) -> crate::Result<DownloadActionResponse> {
+      self
+         .invoke(
+            "cancel",
+            PathArgs {
+               path: path.to_string(),
+            },
+         )
+         .await
    }
 }

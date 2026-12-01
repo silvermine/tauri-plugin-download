@@ -7,7 +7,14 @@ use crate::scope::DownloadScope;
 
 #[command]
 pub(crate) async fn list<R: Runtime>(app: AppHandle<R>) -> Result<Vec<DownloadItem>> {
-   app.download().list()
+   #[cfg(desktop)]
+   {
+      app.download().list()
+   }
+   #[cfg(mobile)]
+   {
+      app.download().list().await
+   }
 }
 
 #[command]
@@ -15,7 +22,14 @@ pub(crate) async fn get<R: Runtime>(
    app: AppHandle<R>,
    path: String,
 ) -> Result<Option<DownloadItem>> {
-   app.download().get(&path)
+   #[cfg(desktop)]
+   {
+      app.download().get(&path)
+   }
+   #[cfg(mobile)]
+   {
+      app.download().get(&path).await
+   }
 }
 
 #[command]
@@ -35,7 +49,7 @@ pub(crate) async fn create<R: Runtime>(
    }
    #[cfg(mobile)]
    {
-      app.download().create(&path, &url, options)
+      app.download().create(&path, &url, options).await
    }
 }
 
@@ -52,7 +66,7 @@ pub(crate) async fn start<R: Runtime>(
    }
    #[cfg(mobile)]
    {
-      app.download().start(&path)
+      app.download().start(&path).await
    }
 }
 
@@ -69,7 +83,7 @@ pub(crate) async fn resume<R: Runtime>(
    }
    #[cfg(mobile)]
    {
-      app.download().resume(&path)
+      app.download().resume(&path).await
    }
 }
 
@@ -78,7 +92,14 @@ pub(crate) async fn pause<R: Runtime>(
    app: AppHandle<R>,
    path: String,
 ) -> Result<DownloadActionResponse> {
-   app.download().pause(&path)
+   #[cfg(desktop)]
+   {
+      app.download().pause(&path)
+   }
+   #[cfg(mobile)]
+   {
+      app.download().pause(&path).await
+   }
 }
 
 #[command]
@@ -86,7 +107,14 @@ pub(crate) async fn cancel<R: Runtime>(
    app: AppHandle<R>,
    path: String,
 ) -> Result<DownloadActionResponse> {
-   app.download().cancel(&path)
+   #[cfg(desktop)]
+   {
+      app.download().cancel(&path)
+   }
+   #[cfg(mobile)]
+   {
+      app.download().cancel(&path).await
+   }
 }
 
 #[tauri::command(rename_all = "snake_case")]
