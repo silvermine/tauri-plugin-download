@@ -394,7 +394,7 @@ dependencies = [
 [[package]]
 name = "connectivity"
 version = "0.1.0"
-source = "git+https://github.com/silvermine/tauri-plugin-connectivity?rev=5797f4b80ce2c79216b42c2613b573aa4ffab342#5797f4b80ce2c79216b42c2613b573aa4ffab342"
+source = "git+https://github.com/silvermine/tauri-plugin-connectivity?rev=b0ef1f7236a80f076df076524becf46a79528959#b0ef1f7236a80f076df076524becf46a79528959"
 dependencies = [
  "block2",
  "dispatch2",

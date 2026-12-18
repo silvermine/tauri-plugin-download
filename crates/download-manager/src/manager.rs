@@ -849,6 +849,7 @@ mod tests {
          connected: true,
          metered,
          constrained,
+         captive_portal: Some(false),
          connection_type: ConnectionType::Wifi,
       }
    }
